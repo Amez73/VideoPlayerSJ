@@ -1,11 +1,20 @@
 package com.shareef.videoplayersj.desktop.ui.common
 
 import java.awt.Desktop
+import java.awt.Window
 import java.io.File
 import java.net.URI
 import javax.swing.JFileChooser
 
 private val isWindows = System.getProperty("os.name").startsWith("Windows")
+
+/**
+ * The app's window, which file choosers open over. Without an owner, Windows can put the chooser
+ * behind the app while it still blocks the app's window, so neither can be reached.
+ */
+object DialogOwner {
+    var window: Window? = null
+}
 
 /** Shows the native-looking folder chooser and returns the picked folder, or null if cancelled. */
 fun chooseFolder(title: String = "Choose a folder of videos", startIn: File? = null): File? {
@@ -14,7 +23,7 @@ fun chooseFolder(title: String = "Choose a folder of videos", startIn: File? = n
         fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
         isAcceptAllFileFilterUsed = false
     }
-    return if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) chooser.selectedFile else null
+    return if (chooser.showOpenDialog(DialogOwner.window) == JFileChooser.APPROVE_OPTION) chooser.selectedFile else null
 }
 
 /** Shows the file chooser allowing several files, or an empty list if cancelled. */
@@ -24,7 +33,7 @@ fun chooseFiles(title: String): List<File> {
         fileSelectionMode = JFileChooser.FILES_ONLY
         isMultiSelectionEnabled = true
     }
-    return if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) chooser.selectedFiles.toList() else emptyList()
+    return if (chooser.showOpenDialog(DialogOwner.window) == JFileChooser.APPROVE_OPTION) chooser.selectedFiles.toList() else emptyList()
 }
 
 /** Opens the file's folder in Explorer/Finder with the file selected where the OS supports it. */

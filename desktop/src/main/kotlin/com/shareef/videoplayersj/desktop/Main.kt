@@ -36,6 +36,7 @@ import com.shareef.videoplayersj.desktop.input.GamepadButton
 import com.shareef.videoplayersj.desktop.input.InputMode
 import com.shareef.videoplayersj.desktop.model.LibraryVideo
 import com.shareef.videoplayersj.desktop.torrent.SingleInstance
+import com.shareef.videoplayersj.desktop.ui.common.DialogOwner
 import com.shareef.videoplayersj.desktop.ui.common.LocalThumbnailLoader
 import com.shareef.videoplayersj.desktop.ui.common.setTitleBarHidden
 import com.shareef.videoplayersj.desktop.ui.downloads.AddTorrentDialog
@@ -207,6 +208,7 @@ fun main(args: Array<String>) {
                 }
             },
         ) {
+            remember { DialogOwner.window = window }
             remember { window.minimumSize = Dimension(minOf(800, screenWidth / 2), minOf(520, screenHeight / 2)) }
 
             LaunchedEffect(isFullscreen) {
