@@ -9,6 +9,13 @@ package com.shareef.videoplayersj.util
  */
 object ContinueWatching {
 
+    /** How far through a video counts as having watched it: the rest is usually credits. */
+    const val WATCHED_FRACTION = 0.95
+
+    /** Whether a video stopped at [positionMs] counts as watched. */
+    fun isWatched(positionMs: Long, durationMs: Long, reachedEnd: Boolean): Boolean =
+        reachedEnd || (durationMs > 0 && positionMs >= durationMs * WATCHED_FRACTION)
+
     data class Progress(
         val videoId: Long,
         /** Null for a video that isn't part of a show. */

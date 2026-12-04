@@ -4,7 +4,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -305,6 +307,7 @@ fun PlayerScreen(
                     onBack = onBack,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
+                        .swallowClicks()
                         .onPointerEvent(PointerEventType.Enter) { pointerOverControls = true }
                         .onPointerEvent(PointerEventType.Exit) { pointerOverControls = false },
                 )
@@ -333,6 +336,7 @@ fun PlayerScreen(
                     onMenuOpenChange = { menuOpen = it },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
+                        .swallowClicks()
                         .onPointerEvent(PointerEventType.Enter) { pointerOverControls = true }
                         .onPointerEvent(PointerEventType.Exit) { pointerOverControls = false },
                 )
@@ -497,6 +501,11 @@ private fun BottomControls(
         }
     }
 }
+
+/** Stops clicks on a bar's empty space reaching the video underneath, where they'd pause it. */
+@Composable
+private fun Modifier.swallowClicks(): Modifier =
+    clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})
 
 @Composable
 private fun HudButton(icon: ImageVector, description: String, onClick: () -> Unit, large: Boolean = false, enabled: Boolean = true) {

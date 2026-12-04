@@ -150,9 +150,16 @@ class PlayerController(
     }
 
     fun seekTo(positionMs: Long) {
-        val duration = _state.value.durationMs
+        val current = _state.value
+        val duration = current.durationMs
         val target = if (duration > 0) positionMs.coerceIn(0L, duration - 500) else positionMs.coerceAtLeast(0L)
-        mediaPlayer.controls().setTime(target)
+        val video = current.video
+        if (current.hasEnded && video != null) {
+            // VLC has stopped at the end, so it can't seek: open the file again at that point.
+            mediaPlayer.media().play(video.path, ":start-time=${target / 1000.0}")
+        } else {
+            mediaPlayer.controls().setTime(target)
+        }
         // Reflect the new position immediately rather than waiting for VLC's next time event.
         _state.update { it.copy(positionMs = target, hasEnded = false) }
     }

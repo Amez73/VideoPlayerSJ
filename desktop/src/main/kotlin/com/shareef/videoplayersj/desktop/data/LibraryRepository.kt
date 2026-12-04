@@ -102,7 +102,7 @@ class LibraryRepository(private val store: LibraryStore, scope: CoroutineScope) 
                 positionMs = positionMs,
                 durationMs = durationMs,
                 lastWatchedAt = System.currentTimeMillis(),
-                isFinished = isFinished,
+                isFinished = ContinueWatching.isWatched(positionMs, durationMs, isFinished),
             )
             data.copy(
                 progress = data.progress.filter { it.videoId != videoId } + record,
