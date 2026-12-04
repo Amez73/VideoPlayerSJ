@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.filled.VolumeDown
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Audiotrack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
@@ -86,6 +87,9 @@ import java.awt.image.BufferedImage
 
 private const val CONTROLS_HIDE_DELAY_MS = 2_500L
 private const val UP_NEXT_COUNTDOWN_SECONDS = 10
+
+/** How far through a video the "Up next" pop-up appears. */
+private const val UP_NEXT_AT_FRACTION = 0.95
 private const val VOLUME_STEP = 5
 
 private val BlankPointer = PointerIcon(
@@ -151,6 +155,11 @@ fun PlayerScreen(
     }
 
     val playNext: () -> Unit = { nextEpisode?.let { video = it } }
+
+    // The last 5% of an episode is usually credits: offer the next one there.
+    var upNextDismissed by remember(video.id) { mutableStateOf(false) }
+    val showUpNext = nextEpisode != null && !upNextDismissed && !state.hasEnded &&
+        state.durationMs > 0 && state.positionMs >= state.durationMs * UP_NEXT_AT_FRACTION
 
     fun skipBack() {
         controller.skip(-SKIP_MS)
@@ -330,6 +339,15 @@ fun PlayerScreen(
             }
         }
 
+        if (showUpNext && nextEpisode != null) {
+            UpNextPopup(
+                next = nextEpisode,
+                onPlayNext = playNext,
+                onDismiss = { upNextDismissed = true },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 32.dp, bottom = 140.dp),
+            )
+        }
+
         if (state.hasEnded) {
             EndOfVideoCard(
                 next = nextEpisode,
@@ -428,7 +446,12 @@ private fun BottomControls(
             )
             HudButton(Icons.Default.Replay10, "Back 10 seconds (←)", onClick = { onSkip(-SKIP_MS) })
             HudButton(Icons.Default.Forward10, "Forward 10 seconds (→)", onClick = { onSkip(SKIP_MS) })
-            if (hasNext) HudButton(Icons.Default.SkipNext, "Next episode (N)", onClick = onNext)
+            HudButton(
+                Icons.Default.SkipNext,
+                if (hasNext) "Next episode (N)" else "No next episode",
+                onClick = onNext,
+                enabled = hasNext,
+            )
 
             HudButton(
                 icon = when {
@@ -476,9 +499,18 @@ private fun BottomControls(
 }
 
 @Composable
-private fun HudButton(icon: ImageVector, description: String, onClick: () -> Unit, large: Boolean = false) {
-    IconButton(onClick = onClick, modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)) {
-        Icon(icon, contentDescription = description, tint = Color.White, modifier = Modifier.size(if (large) 34.dp else 26.dp))
+private fun HudButton(icon: ImageVector, description: String, onClick: () -> Unit, large: Boolean = false, enabled: Boolean = true) {
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier,
+    ) {
+        Icon(
+            icon,
+            contentDescription = description,
+            tint = Color.White.copy(alpha = if (enabled) 1f else 0.35f),
+            modifier = Modifier.size(if (large) 34.dp else 26.dp),
+        )
     }
 }
 
@@ -518,6 +550,41 @@ private fun TrackMenuButton(
                         setOpen(false)
                     },
                 )
+            }
+        }
+    }
+}
+
+/** Shown over the last 5% of an episode, so the credits can be skipped. */
+@Composable
+private fun UpNextPopup(next: LibraryVideo, onPlayNext: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f),
+        modifier = modifier.width(360.dp),
+    ) {
+        Column(Modifier.padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Up next",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                    Icon(Icons.Default.Close, contentDescription = "Dismiss", modifier = Modifier.size(18.dp))
+                }
+            }
+            Text(
+                next.episodeLabel,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(end = 12.dp, bottom = 14.dp),
+            )
+            Button(onClick = onPlayNext) {
+                Icon(Icons.Default.SkipNext, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text("Next episode (N)", modifier = Modifier.padding(start = 6.dp))
             }
         }
     }

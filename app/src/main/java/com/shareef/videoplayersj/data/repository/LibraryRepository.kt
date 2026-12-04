@@ -20,8 +20,11 @@ import com.shareef.videoplayersj.util.ContinueWatching
 import com.shareef.videoplayersj.util.normalizeToTokens
 import com.shareef.videoplayersj.util.overlapCoefficient
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.util.IdentityHashMap
@@ -66,6 +69,17 @@ class LibraryRepository(
 
     fun observeVideo(videoId: Long): Flow<LibraryVideo?> =
         videoDao.getById(videoId).map { it?.toLibraryVideo() }
+
+    /** The episode after [videoId] in its show; null for a show's last episode or a movie. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observeNextEpisode(videoId: Long): Flow<LibraryVideo?> =
+        videoDao.getById(videoId).flatMapLatest { current ->
+            val showId = current?.video?.showId ?: return@flatMapLatest flowOf(null)
+            videoDao.getByShowId(showId).map { episodes ->
+                val index = episodes.indexOfFirst { it.video.id == videoId }
+                if (index < 0) null else episodes.getOrNull(index + 1)?.toLibraryVideo()
+            }
+        }
 
     /** One entry per show (its current or next episode) plus part-watched movies. */
     fun observeContinueWatching(limit: Int = CONTINUE_WATCHING_LIMIT): Flow<List<ContinueWatchingItem>> =

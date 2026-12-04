@@ -166,6 +166,12 @@ fun NavGraph(
                     videoId = videoId,
                     appContainer = appContainer,
                     onBack = { navController.popBackStack() },
+                    // Replaces this player rather than stacking another, so Back still leaves the player.
+                    onPlayVideo = { nextId ->
+                        navController.navigate(Routes.player(nextId)) {
+                            popUpTo(Routes.PLAYER) { inclusive = true }
+                        }
+                    },
                 )
             }
         }

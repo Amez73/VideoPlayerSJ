@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.Player
 import com.shareef.videoplayersj.data.repository.LibraryRepository
+import com.shareef.videoplayersj.model.LibraryVideo
 import com.shareef.videoplayersj.playback.PlaybackConnection
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -58,6 +59,10 @@ class PlayerViewModel(
     }
 
     val sleepTimerMinutes: StateFlow<Int?> = playbackConnection.sleepTimerMinutes
+
+    /** The next episode of this video's show, for the "Up next" pop-up; null if there isn't one. */
+    val nextEpisode: StateFlow<LibraryVideo?> = libraryRepository.observeNextEpisode(videoId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun togglePlayPause() = playbackConnection.togglePlayPause()
 

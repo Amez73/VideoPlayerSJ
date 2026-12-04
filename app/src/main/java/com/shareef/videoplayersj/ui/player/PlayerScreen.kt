@@ -52,6 +52,7 @@ import com.shareef.videoplayersj.di.AppContainer
 import com.shareef.videoplayersj.ui.player.components.PlayerControls
 import com.shareef.videoplayersj.ui.player.components.PlayerTopBar
 import com.shareef.videoplayersj.ui.player.components.SeekBar
+import com.shareef.videoplayersj.ui.player.components.UpNextPopup
 import com.shareef.videoplayersj.ui.player.components.VolumeControl
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,6 +62,7 @@ fun PlayerScreen(
     videoId: Long,
     appContainer: AppContainer,
     onBack: () -> Unit,
+    onPlayVideo: (Long) -> Unit,
 ) {
     val context = LocalContext.current
     val viewModel: PlayerViewModel = viewModel(
@@ -76,6 +78,11 @@ fun PlayerScreen(
     )
     val uiState by viewModel.uiState.collectAsState()
     val player by viewModel.player.collectAsState()
+    val nextEpisode by viewModel.nextEpisode.collectAsState()
+
+    // The last 5% of an episode is usually credits: offer the next one there.
+    var upNextDismissed by remember(videoId) { mutableStateOf(false) }
+    val nearEnd = uiState.durationMs > 0 && uiState.positionMs >= uiState.durationMs * UP_NEXT_AT_FRACTION
 
     val view = LocalView.current
     DisposableEffect(Unit) {
@@ -285,6 +292,16 @@ fun PlayerScreen(
             )
         }
 
+        val next = nextEpisode
+        if (next != null && nearEnd && !upNextDismissed && !isInPipMode) {
+            UpNextPopup(
+                next = next,
+                onPlayNext = { onPlayVideo(next.id) },
+                onDismiss = { upNextDismissed = true },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 120.dp),
+            )
+        }
+
         if (controlsVisible && !isInPipMode) {
             PlayerTopBar(
                 title = uiState.title,
@@ -319,6 +336,9 @@ fun PlayerScreen(
         }
     }
 }
+
+/** How far through a video the "Up next" pop-up appears. */
+private const val UP_NEXT_AT_FRACTION = 0.95
 
 /** Compose hands out a themed wrapper rather than the Activity itself, so unwrap to reach it. */
 private tailrec fun Context.findActivity(): ComponentActivity? = when (this) {
