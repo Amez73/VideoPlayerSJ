@@ -89,7 +89,9 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Dmg, TargetFormat.Deb)
             packageName = "VideoPlayerSJ"
-            packageVersion = "1.2.0"
+            // A new version for every CI build: Windows Installer only replaces an installed copy
+            // cleanly when the version goes up. MSI caps the last part at 65535.
+            packageVersion = "1.2.${System.getenv("GITHUB_RUN_NUMBER") ?: "0"}"
             description = "Plays a folder of downloaded shows and movies"
             vendor = "Shareef"
             modules("java.instrument", "jdk.unsupported")

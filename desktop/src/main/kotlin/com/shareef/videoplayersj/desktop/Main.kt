@@ -38,7 +38,9 @@ import com.shareef.videoplayersj.desktop.model.LibraryVideo
 import com.shareef.videoplayersj.desktop.torrent.SingleInstance
 import com.shareef.videoplayersj.desktop.ui.common.DialogOwner
 import com.shareef.videoplayersj.desktop.ui.common.LocalThumbnailLoader
-import com.shareef.videoplayersj.desktop.ui.common.setTitleBarHidden
+import com.shareef.videoplayersj.desktop.ui.common.WindowedBounds
+import com.shareef.videoplayersj.desktop.ui.common.applyBorderlessFullscreen
+import com.shareef.videoplayersj.desktop.ui.common.useBorderlessFullscreen
 import com.shareef.videoplayersj.desktop.ui.downloads.AddTorrentDialog
 import com.shareef.videoplayersj.desktop.ui.downloads.DownloadsScreen
 import com.shareef.videoplayersj.desktop.ui.library.LibraryScreen
@@ -107,13 +109,14 @@ fun main(args: Array<String>) {
             width = minOf(1360, (screenWidth * 0.9).toInt()).dp,
             height = minOf(860, (screenHeight * 0.9).toInt()).dp,
             position = WindowPosition(Alignment.Center),
-            placement = if (startInCouchMode) WindowPlacement.Fullscreen else WindowPlacement.Floating,
         )
         val keyHandlerHost = remember { KeyHandlerHost() }
         val libraryUiState = remember { LibraryUiState() }
         var backStack by remember { mutableStateOf(listOf<Screen>(Screen.Library)) }
         // Fullscreen is remembered as the placement to return to, since the window may have been maximized.
         var placementBeforeFullscreen by remember { mutableStateOf(WindowPlacement.Floating) }
+        val windowedBounds = remember { WindowedBounds() }
+        var isFullscreen by remember { mutableStateOf(false) }
         // Couch mode keeps the whole app fullscreen rather than just the player.
         var isCouchMode by remember { mutableStateOf(startInCouchMode) }
         // Magnet links waiting for the "where to save" prompt, oldest first.
@@ -124,9 +127,11 @@ fun main(args: Array<String>) {
         val player by container.player.collectAsState()
         val vlcLoaded by container.vlcLoaded.collectAsState()
 
-        val isFullscreen = windowState.placement == WindowPlacement.Fullscreen
         fun setFullscreen(fullscreen: Boolean) {
             if (fullscreen == isFullscreen) return
+            isFullscreen = fullscreen
+            // On Windows the window itself is resized once composed (see applyBorderlessFullscreen).
+            if (useBorderlessFullscreen) return
             if (fullscreen) {
                 placementBeforeFullscreen = windowState.placement
                 windowState.placement = WindowPlacement.Fullscreen
@@ -212,8 +217,18 @@ fun main(args: Array<String>) {
             remember { window.minimumSize = Dimension(minOf(800, screenWidth / 2), minOf(520, screenHeight / 2)) }
 
             LaunchedEffect(isFullscreen) {
+                if (!useBorderlessFullscreen) return@LaunchedEffect
                 withFrameNanos { }
-                setTitleBarHidden(window, isFullscreen)
+                applyBorderlessFullscreen(window, isFullscreen, windowedBounds)
+            }
+
+            // Leaving native fullscreen from the OS (macOS's green button) rather than the app.
+            LaunchedEffect(windowState.placement) {
+                if (!useBorderlessFullscreen) isFullscreen = windowState.placement == WindowPlacement.Fullscreen
+            }
+
+            LaunchedEffect(Unit) {
+                if (startInCouchMode) setFullscreen(true)
             }
 
             LaunchedEffect(Unit) {
