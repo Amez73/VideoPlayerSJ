@@ -305,6 +305,7 @@ fun PlayerScreen(
         if (controlsVisible && !isInPipMode) {
             PlayerTopBar(
                 title = uiState.title,
+                player = player,
                 isCastAvailable = viewModel.isCastAvailable,
                 isPipSupported = pipSupported,
                 sleepTimerMinutes = sleepTimerMinutes,

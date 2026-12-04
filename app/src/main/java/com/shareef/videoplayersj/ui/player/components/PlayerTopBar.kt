@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.Player
 import androidx.mediarouter.app.MediaRouteButton
 import com.google.android.gms.cast.framework.CastButtonFactory
 
@@ -33,6 +34,7 @@ private val SLEEP_TIMER_OPTIONS = listOf(15, 30, 45, 60)
 @Composable
 fun PlayerTopBar(
     title: String,
+    player: Player?,
     isCastAvailable: Boolean,
     isPipSupported: Boolean,
     sleepTimerMinutes: Int?,
@@ -54,6 +56,8 @@ fun PlayerTopBar(
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
         }
         Text(title, color = Color.White, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+
+        SubtitleButton(player)
 
         if (isPipSupported) {
             IconButton(onClick = onEnterPip) {
