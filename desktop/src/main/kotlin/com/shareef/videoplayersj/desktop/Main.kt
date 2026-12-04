@@ -36,6 +36,7 @@ import com.shareef.videoplayersj.desktop.input.GamepadButton
 import com.shareef.videoplayersj.desktop.input.InputMode
 import com.shareef.videoplayersj.desktop.model.LibraryVideo
 import com.shareef.videoplayersj.desktop.torrent.SingleInstance
+import com.shareef.videoplayersj.desktop.ui.common.DialogOwner
 import com.shareef.videoplayersj.desktop.ui.common.LocalThumbnailLoader
 import com.shareef.videoplayersj.desktop.ui.common.setTitleBarHidden
 import com.shareef.videoplayersj.desktop.ui.downloads.AddTorrentDialog
@@ -55,6 +56,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.awt.Desktop
 import java.awt.Dimension
+import java.awt.GraphicsEnvironment
 import java.awt.event.KeyEvent
 import java.io.File
 import javax.swing.UIManager
@@ -94,10 +96,16 @@ fun main(args: Array<String>) {
     // fullscreen from one session to the next.
     val startInCouchMode = COUCH_FLAG in args
 
+    // The usable screen area (without the taskbar), in the same units as dp. A fixed size bigger
+    // than a laptop screen at 125-150% scaling would leave the resize corner off-screen.
+    val screen = runCatching { GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds }.getOrNull()
+    val screenWidth = screen?.width ?: 1920
+    val screenHeight = screen?.height ?: 1080
+
     application {
         val windowState = rememberWindowState(
-            width = 1360.dp,
-            height = 860.dp,
+            width = minOf(1360, (screenWidth * 0.9).toInt()).dp,
+            height = minOf(860, (screenHeight * 0.9).toInt()).dp,
             position = WindowPosition(Alignment.Center),
             placement = if (startInCouchMode) WindowPlacement.Fullscreen else WindowPlacement.Floating,
         )
@@ -200,7 +208,8 @@ fun main(args: Array<String>) {
                 }
             },
         ) {
-            remember { window.minimumSize = Dimension(900, 600) }
+            remember { DialogOwner.window = window }
+            remember { window.minimumSize = Dimension(minOf(800, screenWidth / 2), minOf(520, screenHeight / 2)) }
 
             LaunchedEffect(isFullscreen) {
                 withFrameNanos { }

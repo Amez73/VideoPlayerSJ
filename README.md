@@ -43,6 +43,9 @@ Player keyboard shortcuts:
 | Esc | Exit fullscreen, then back to the library |
 | F11 | Fullscreen (anywhere in the app) |
 
+Over the last 5% of an episode an **Up next** card offers the next one (on Android too), and the
+control bar's next-episode button is always there, greyed out when there's no next episode.
+
 ### Controller and couch mode
 
 The whole app can be used without a mouse. In the library and show pages the arrow keys move
