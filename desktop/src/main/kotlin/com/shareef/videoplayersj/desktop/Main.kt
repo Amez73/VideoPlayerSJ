@@ -113,6 +113,8 @@ fun main(args: Array<String>) {
         var downloadError by remember { mutableStateOf<String?>(null) }
         val activeDownloads by container.torrentEngine.downloads.collectAsState()
         val incomingOffers by container.localTransfer.offers.collectAsState()
+        val player by container.player.collectAsState()
+        val vlcLoaded by container.vlcLoaded.collectAsState()
 
         val isFullscreen = windowState.placement == WindowPlacement.Fullscreen
         fun setFullscreen(fullscreen: Boolean) {
@@ -145,7 +147,13 @@ fun main(args: Array<String>) {
         }
 
         val playVideo: (LibraryVideo) -> Unit = { video ->
-            if (container.playerController != null) navigate(Screen.Player(video))
+            when {
+                player != null -> navigate(Screen.Player(video))
+                // Clicked while libVLC is still loading: play as soon as it's ready.
+                !vlcLoaded -> container.scope.launch {
+                    if (container.awaitPlayer() != null) navigate(Screen.Player(video))
+                }
+            }
         }
 
         fun defaultDownloadDir(): File {
@@ -247,7 +255,8 @@ fun main(args: Array<String>) {
                                 Screen.Library -> LibraryScreen(
                                     repository = container.libraryRepository,
                                     uiState = libraryUiState,
-                                    isVlcAvailable = container.playerController != null,
+                                    // No "VLC missing" warning while it's still loading.
+                                    isVlcAvailable = player != null || !vlcLoaded,
                                     isFullscreen = isFullscreen,
                                     isCouchMode = isCouchMode,
                                     onToggleCouchMode = ::toggleCouchMode,
@@ -280,9 +289,10 @@ fun main(args: Array<String>) {
                                 )
 
                                 is Screen.Player -> Surface(color = Color.Black) {
+                                    val controller = player ?: return@Surface
                                     PlayerScreen(
                                         initialVideo = screen.video,
-                                        controller = container.playerController!!,
+                                        controller = controller,
                                         repository = container.libraryRepository,
                                         keyHandlerHost = keyHandlerHost,
                                         isFullscreen = isFullscreen,

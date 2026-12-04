@@ -16,6 +16,7 @@ import com.shareef.videoplayersj.data.saf.ScannedFile
 import com.shareef.videoplayersj.model.ContinueWatchingItem
 import com.shareef.videoplayersj.model.LibraryShow
 import com.shareef.videoplayersj.model.LibraryVideo
+import com.shareef.videoplayersj.util.ContinueWatching
 import com.shareef.videoplayersj.util.normalizeToTokens
 import com.shareef.videoplayersj.util.overlapCoefficient
 import kotlinx.coroutines.Dispatchers
@@ -66,9 +67,28 @@ class LibraryRepository(
     fun observeVideo(videoId: Long): Flow<LibraryVideo?> =
         videoDao.getById(videoId).map { it?.toLibraryVideo() }
 
+    /** One entry per show (its current or next episode) plus part-watched movies. */
     fun observeContinueWatching(limit: Int = CONTINUE_WATCHING_LIMIT): Flow<List<ContinueWatchingItem>> =
-        videoDao.getContinueWatching(limit).map { rows ->
-            rows.map { row ->
+        videoDao.getAllWithShow().map { rows ->
+            val byId = rows.associateBy { it.video.id }
+            val episodesByShow = rows.filter { it.video.showId != null }
+                .groupBy { it.video.showId!! }
+                .mapValues { (_, episodes) ->
+                    episodes.map { it.video }
+                        .sortedWith(compareBy<VideoEntity, Int?>(nullsFirst()) { it.season }.thenBy(nullsFirst()) { it.episode })
+                        .map { it.id }
+                }
+            val history = rows.mapNotNull { row ->
+                val progress = row.progress ?: return@mapNotNull null
+                ContinueWatching.Progress(row.video.id, row.video.showId, progress.positionMs, progress.isFinished, progress.lastWatchedAt)
+            }
+            ContinueWatching.pick(
+                progress = history,
+                episodesOf = { showId -> episodesByShow[showId].orEmpty() },
+                isFinished = { id -> byId[id]?.progress?.isFinished == true },
+                limit = limit,
+            ).mapNotNull { id ->
+                val row = byId[id] ?: return@mapNotNull null
                 ContinueWatchingItem(
                     video = VideoWithProgress(row.video, row.progress).toLibraryVideo(),
                     showTitle = row.showTitle,

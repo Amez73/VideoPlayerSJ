@@ -32,7 +32,8 @@ private const val MEMORY_CACHE_SIZE = 400
  * freshly added library fills in a thumbnail at a time rather than decoding dozens of files at once.
  */
 class ThumbnailLoader(
-    private val factory: MediaPlayerFactory?,
+    /** libVLC, once it has loaded; null if it couldn't be. */
+    private val factory: suspend () -> MediaPlayerFactory?,
     /** Called with the length VLC found while seeking, so lists can show it before first play. */
     private val onDurationDiscovered: suspend (videoId: Long, durationMs: Long) -> Unit,
 ) {
@@ -54,14 +55,15 @@ class ThumbnailLoader(
         return withContext(Dispatchers.IO) {
             val cacheFile = File(AppDirs.thumbnailDir, "$videoId.jpg")
             readFromDisk(cacheFile)?.let { return@withContext remember(videoId, it) }
-            if (factory == null || synchronized(failed) { videoId in failed }) return@withContext null
+            if (synchronized(failed) { videoId in failed }) return@withContext null
+            val vlc = factory() ?: return@withContext null
 
             generationLock.withLock {
                 // Another caller may have produced it while this one waited for the lock.
                 cached(videoId)?.let { return@withLock it }
                 readFromDisk(cacheFile)?.let { return@withLock remember(videoId, it) }
 
-                val grabbed = obtainGrabber(factory).grab(path)
+                val grabbed = obtainGrabber(vlc).grab(path)
                 if (grabbed == null) {
                     synchronized(failed) { failed += videoId }
                     return@withLock null

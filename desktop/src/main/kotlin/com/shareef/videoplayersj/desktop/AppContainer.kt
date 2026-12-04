@@ -12,12 +12,20 @@ import com.shareef.videoplayersj.desktop.torrent.TorrentNative
 import com.shareef.videoplayersj.torrent.TorrentEngine
 import com.shareef.videoplayersj.transfer.LocalTransfer
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.swing.Swing
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import uk.co.caprica.vlcj.factory.MediaPlayerFactory
 import java.io.File
 import java.net.InetAddress
 import java.util.UUID
@@ -32,11 +40,19 @@ class AppContainer {
 
     val gamepad = Gamepad(scope)
 
-    /** Null when libVLC couldn't be found; the UI then explains how to fix it. */
-    val playerController: PlayerController? =
-        VlcSetup.factory?.let { PlayerController(it, libraryRepository, scope) }
+    // Loading libVLC is the slowest part of starting up, so it happens on a background thread
+    // and the window opens without waiting for it.
+    private val vlcFactory: Deferred<MediaPlayerFactory?> = scope.async(Dispatchers.IO) { VlcSetup.factory }
 
-    val thumbnailLoader = ThumbnailLoader(VlcSetup.factory) { videoId, durationMs ->
+    private val _player = MutableStateFlow<PlayerController?>(null)
+    /** Null while libVLC loads, and for good if it couldn't be found. */
+    val player: StateFlow<PlayerController?> = _player.asStateFlow()
+
+    private val _vlcLoaded = MutableStateFlow(false)
+    /** True once libVLC has loaded or failed to; with [player] still null, the UI explains how to fix it. */
+    val vlcLoaded: StateFlow<Boolean> = _vlcLoaded.asStateFlow()
+
+    val thumbnailLoader = ThumbnailLoader({ vlcFactory.await() }) { videoId, durationMs ->
         libraryRepository.recordDuration(videoId, durationMs)
     }
 
@@ -64,6 +80,10 @@ class AppContainer {
     )
 
     init {
+        scope.launch {
+            _player.value = vlcFactory.await()?.let { PlayerController(it, libraryRepository, scope) }
+            _vlcLoaded.value = true
+        }
         localTransfer.start()
         scope.launch {
             localTransfer.received.collect { received -> rescanIfInLibrary(received.dir) }
@@ -81,12 +101,18 @@ class AppContainer {
         if (libraryRepository.folderPaths().any { saved.startsWith(File(it)) }) libraryRepository.rescanAll()
     }
 
+    /** The player once libVLC has loaded, or null if it couldn't be. */
+    suspend fun awaitPlayer(): PlayerController? {
+        vlcLoaded.first { it }
+        return player.value
+    }
+
     suspend fun shutdown() {
         localTransfer.stop()
         withContext(Dispatchers.IO) { torrentEngine.stop() }
-        playerController?.release()
+        player.value?.release()
         thumbnailLoader.release()
-        VlcSetup.factory?.release()
+        withTimeoutOrNull(5_000) { vlcFactory.await() }?.release()
         scope.cancel()
     }
 }
