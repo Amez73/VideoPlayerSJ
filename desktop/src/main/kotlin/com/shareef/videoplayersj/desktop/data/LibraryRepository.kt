@@ -7,6 +7,7 @@ import com.shareef.videoplayersj.desktop.model.ContinueWatchingItem
 import com.shareef.videoplayersj.desktop.model.LibraryShow
 import com.shareef.videoplayersj.desktop.model.LibraryVideo
 import com.shareef.videoplayersj.desktop.model.LibraryView
+import com.shareef.videoplayersj.util.ContinueWatching
 import com.shareef.videoplayersj.util.normalizeToTokens
 import com.shareef.videoplayersj.util.overlapCoefficient
 import kotlinx.coroutines.CoroutineScope
@@ -278,14 +279,18 @@ class LibraryRepository(private val store: LibraryStore, scope: CoroutineScope) 
         }.sortedBy { it.canonicalTitle.lowercase() }
 
         val showTitles = data.shows.associate { it.id to it.canonicalTitle }
-        val continueWatching = data.progress
-            .filter { !it.isFinished && it.positionMs > 0 }
-            .sortedByDescending { it.lastWatchedAt }
-            .mapNotNull { progress ->
+        val continueWatching = ContinueWatching.pick(
+            progress = data.progress.mapNotNull { progress ->
                 val video = videosById[progress.videoId] ?: return@mapNotNull null
-                ContinueWatchingItem(video, video.showId?.let(showTitles::get))
-            }
-            .take(CONTINUE_WATCHING_LIMIT)
+                ContinueWatching.Progress(video.id, video.showId, progress.positionMs, progress.isFinished, progress.lastWatchedAt)
+            },
+            episodesOf = { showId -> episodesByShow[showId].orEmpty().map { it.id } },
+            isFinished = { id -> videosById[id]?.isFinished == true },
+            limit = CONTINUE_WATCHING_LIMIT,
+        ).mapNotNull { id ->
+            val video = videosById[id] ?: return@mapNotNull null
+            ContinueWatchingItem(video, video.showId?.let(showTitles::get))
+        }
 
         return LibraryView(
             continueWatching = continueWatching,

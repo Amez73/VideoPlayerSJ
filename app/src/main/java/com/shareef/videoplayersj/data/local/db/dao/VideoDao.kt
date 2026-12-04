@@ -50,20 +50,17 @@ interface VideoDao {
     @Query("SELECT * FROM videos WHERE id = :videoId LIMIT 1")
     fun getById(videoId: Long): Flow<VideoWithProgress?>
 
-    // Started but not finished, most recently watched first — the "pick up where you left off" list.
+    // Every video with its progress and show, for working out "Continue watching": that needs the
+    // watch history and each show's episode order, which is simplest to combine in Kotlin.
     @Transaction
     @Query(
         """
         SELECT videos.*, shows.canonicalTitle AS showTitle
         FROM videos
-        INNER JOIN watch_progress ON watch_progress.videoId = videos.id
         LEFT JOIN shows ON shows.id = videos.showId
-        WHERE watch_progress.isFinished = 0 AND watch_progress.positionMs > 0
-        ORDER BY watch_progress.lastWatchedAt DESC
-        LIMIT :limit
         """,
     )
-    fun getContinueWatching(limit: Int): Flow<List<VideoWithProgressAndShow>>
+    fun getAllWithShow(): Flow<List<VideoWithProgressAndShow>>
 
     @Query("UPDATE videos SET durationMs = :durationMs WHERE id = :videoId")
     suspend fun updateDuration(videoId: Long, durationMs: Long)

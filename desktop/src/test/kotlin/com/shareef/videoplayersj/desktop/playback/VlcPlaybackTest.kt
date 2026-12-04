@@ -3,6 +3,7 @@ package com.shareef.videoplayersj.desktop.playback
 import com.shareef.videoplayersj.desktop.thumbnails.FrameGrabber
 import kotlinx.coroutines.runBlocking
 import java.io.File
+import java.lang.management.ManagementFactory
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
@@ -23,6 +24,18 @@ class VlcPlaybackTest {
         if (!sample.exists()) return false
         assertTrue(VlcSetup.isAvailable, "libVLC not found")
         return true
+    }
+
+    @Test
+    fun bundledVlcBuildsItsPluginCache() {
+        val resources = System.getProperty("compose.application.resources.dir") ?: return
+        val plugins = File(resources, "vlc/plugins")
+        if (!plugins.isDirectory) return
+        assertTrue(VlcSetup.isAvailable, "libVLC not found")
+        // Written by this run, not merely shipped in VLC's download.
+        val cache = File(plugins, "plugins.dat")
+        val jvmStart = ManagementFactory.getRuntimeMXBean().startTime
+        assertTrue(cache.isFile && cache.lastModified() >= jvmStart - 2_000, "libVLC didn't write its plugin cache")
     }
 
     @Test
